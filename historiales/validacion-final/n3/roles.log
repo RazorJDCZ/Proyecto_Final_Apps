@@ -1,0 +1,11 @@
+{"t": 1795414244.5252469, "node": "n3", "role": "follower", "term": 0}
+{"t": 1795414245.3286965, "node": "n3", "role": "candidate", "term": 1}
+{"t": 1795414245.7349486, "node": "n3", "role": "follower", "term": 2}
+{"t": 1795414249.826118, "node": "n3", "role": "follower", "term": 0}
+{"t": 1795414250.381899, "node": "n3", "role": "candidate", "term": 1}
+{"t": 1795414250.6785555, "node": "n3", "role": "follower", "term": 2}
+{"t": 1795414255.957828, "node": "n3", "role": "follower", "term": 3}
+{"t": 1795414273.0050206, "node": "n3", "role": "follower", "term": 3}
+{"t": 1795414273.568207, "node": "n3", "role": "candidate", "term": 4}
+{"t": 1795414273.9130902, "node": "n3", "role": "follower", "term": 8}
+{"t": 1795414273.942169, "node": "n3", "role": "follower", "term": 9}

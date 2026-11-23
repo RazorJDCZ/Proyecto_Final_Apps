@@ -1,0 +1,3 @@
+OsteriaFlow - validacion automatizada
+Escenarios: normal, replica, lider, particion, limite
+RESULTADO: SIN VIOLACIONES

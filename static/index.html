@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171311">
+  <meta name="description" content="OsteriaFlow, sistema distribuido de comandas, disponibilidad y cocina.">
+  <title>OsteriaFlow · Servicio</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <div class="app-frame">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Inicio de OsteriaFlow">
+        <span class="brand-seal">OF</span>
+        <span class="brand-copy"><strong>OsteriaFlow</strong><small>Dining operations</small></span>
+      </a>
+
+      <section class="station-card">
+        <span id="role-kicker">Terminal</span>
+        <strong id="station-name">Conectando…</strong>
+        <small id="station-detail">Preparando la estación</small>
+      </section>
+
+      <nav id="role-nav" class="role-nav" aria-label="Navegación de la terminal"></nav>
+
+      <div class="sidebar-bottom">
+        <section class="mini-cluster">
+          <div class="mini-cluster-head"><span>Clúster</span><strong id="mini-term">—</strong></div>
+          <div id="mini-nodes" class="mini-nodes" aria-label="Estado de las réplicas"></div>
+        </section>
+        <button id="terminal-menu" class="terminal-button" type="button">
+          <span>Cambiar terminal</span><small>Manager · Sala · Cocina · Espectador</small>
+        </button>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <header class="workspace-header">
+        <div>
+          <p id="header-eyebrow">Osteria Sierra</p>
+          <h1 id="header-title">Servicio</h1>
+        </div>
+        <div class="header-actions">
+          <span id="service-pill" class="service-pill">Turno sin publicar</span>
+          <div id="sync-pill" class="sync-pill"><span></span><strong>Conectando</strong></div>
+        </div>
+      </header>
+      <main id="app" class="app-content" aria-live="polite"></main>
+    </section>
+  </div>
+
+  <div id="terminal-drawer" class="terminal-drawer" hidden>
+    <button id="drawer-backdrop" class="drawer-backdrop" type="button" aria-label="Cerrar selector"></button>
+    <section class="drawer-panel" aria-label="Terminales disponibles">
+      <header><div><span class="section-kicker">OsteriaFlow</span><h2>Terminales</h2></div><button id="drawer-close" class="close-button" type="button" aria-label="Cerrar">×</button></header>
+      <p>Cada vista corre en un contenedor independiente y usa el mismo estado replicado.</p>
+      <div id="terminal-links" class="terminal-links"></div>
+    </section>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="assertive"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
