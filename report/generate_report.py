@@ -111,7 +111,7 @@ styles.add(ParagraphStyle(
     name="Body",
     fontName=TNR,
     fontSize=12,
-    leading=14.4,
+    leading=18,
     textColor=INK,
     alignment=TA_JUSTIFY,
     firstLineIndent=15,
@@ -125,8 +125,8 @@ styles.add(ParagraphStyle(
 styles.add(ParagraphStyle(
     name="Scenario",
     fontName=TNR,
-    fontSize=11.3,
-    leading=13.5,
+    fontSize=12,
+    leading=18,
     textColor=INK,
     alignment=TA_JUSTIFY,
     leftIndent=7,
@@ -149,7 +149,7 @@ styles.add(ParagraphStyle(
     name="Callout",
     fontName=TNR,
     fontSize=11.2,
-    leading=13.4,
+    leading=16.8,
     textColor=BURGUNDY_DARK,
     alignment=TA_LEFT,
 ))
@@ -257,9 +257,10 @@ def architecture_diagram():
     d = Drawing(width, height)
 
     top_boxes = [
-        (12, 92, 122, 28, "MANAGER", "inventario diario"),
-        (200, 92, 122, 28, "MESEROS 1-3", "comandas y tiempos"),
-        (388, 92, 122, 28, "COCINA", "tickets por estación"),
+        (6, 92, 112, 28, "MANAGER", "inventario diario"),
+        (138, 92, 112, 28, "MESEROS 1-3", "comandas y tiempos"),
+        (270, 92, 112, 28, "COCINA", "tickets por estación"),
+        (402, 92, 112, 28, "ESPECTADOR", "pruebas narradas"),
     ]
     for x, y, w, h, title, subtitle in top_boxes:
         d.add(Rect(x, y, w, h, rx=6, ry=6, fillColor=CREAM, strokeColor=GOLD, strokeWidth=1))
@@ -269,8 +270,8 @@ def architecture_diagram():
     d.add(Rect(141, 61, 240, 22, rx=6, ry=6, fillColor=BURGUNDY_DARK, strokeColor=BURGUNDY_DARK))
     d.add(String(261, 68, "Cliente HTTP: redirección al líder o lectura local", fontName=TNR_BOLD, fontSize=8.4, textAnchor="middle", fillColor=WHITE))
 
-    for center in (73, 261, 449):
-        add_arrow(d, center, 92, 220 if center == 73 else 261 if center == 261 else 302, 83)
+    for center, target in ((62, 210), (194, 244), (326, 278), (458, 312)):
+        add_arrow(d, center, 92, target, 83)
 
     replica_boxes = [
         (28, 19, 130, 29, "N1", "seguidor"),
@@ -324,7 +325,7 @@ def footer(canvas, doc):
     canvas.setFont(TNR, 9)
     canvas.setFillColor(MUTED)
     canvas.drawString(doc.leftMargin, 16, "Juan Diego Cadena - 329220 - CMP5001")
-    canvas.drawRightString(page_width-doc.rightMargin, 16, f"Página {doc.page} de 3")
+    canvas.drawRightString(page_width-doc.rightMargin, 16, f"Página {doc.page}")
     canvas.restoreState()
 
 
@@ -364,7 +365,7 @@ def build():
     story = [
         p("OsteriaFlow", "ReportTitle"),
         p("Sistema distribuido de comandas e inventario limitado", "ReportSubtitle"),
-        p("<b>Juan Diego Cadena</b> &nbsp;&nbsp; Código 329220 &nbsp;&nbsp; CMP5001 - Aplicaciones Distribuidas &nbsp;&nbsp; 22 de noviembre de 2026", "Meta"),
+        p("<b>Juan Diego Cadena</b> &nbsp;&nbsp; Código 329220 &nbsp;&nbsp; CMP5001 - Aplicaciones Distribuidas &nbsp;&nbsp; 27 de noviembre de 2026", "Meta"),
         rule(),
         Spacer(1, 7),
         p("1. Planteamiento de la aplicación", "Section"),
@@ -383,8 +384,8 @@ def build():
 
         p("2. Diseño distribuido", "Section"),
         p(
-            "El despliegue representa ocho servicios: tres réplicas independientes, una terminal de Manager, tres terminales "
-            "de mesero y una vista de Cocina. Cada interfaz habla por HTTP con el clúster; si una escritura llega a un seguidor, "
+            "El despliegue representa nueve servicios: tres réplicas independientes, una terminal de Manager, tres terminales "
+            "de mesero, una vista de Cocina y una interfaz de Espectador para narrar las pruebas. Cada interfaz habla por HTTP con el clúster; si una escritura llega a un seguidor, "
             "el cliente descubre al líder y reintenta. Las lecturas eventuales, en cambio, pueden responder desde cualquier copia sincronizada.",
         ),
         architecture_diagram(),
@@ -411,11 +412,11 @@ def build():
             "el nuevo líder agrega un no-op de su periodo para confirmar de forma segura entradas heredadas. Los reintentos conservan "
             "el mismo request_id, de modo que una operación aplicada no vuelve a descontar inventario.",
         ),
-        PageBreak(),
+        Spacer(1, 7),
 
         p("3. Pruebas, costos y límites", "Section"),
         p(
-            "La validación final ejecutó nueve pruebas unitarias y cinco escenarios distribuidos. check.py revisó cada historial: "
+            "La validación final ejecutó doce pruebas unitarias y cinco escenarios distribuidos. check.py revisó cada historial: "
             "todas las operaciones fuertes fueron linearizables, las tres réplicas terminaron iguales y nunca aparecieron dos "
             "líderes en el mismo periodo. El siguiente flujo resume la coordinación que se ejercita durante una comanda.",
         ),
@@ -430,14 +431,15 @@ def build():
         p("Escenarios ejecutados", "Subsection"),
         p("<b>Operación normal.</b> Se ejecutaron las 11 operaciones. Una comanda con bebida, entrada, plato fuerte y postre terminó completed; una segunda se canceló y devolvió el stock exactamente una vez. Hubo 25 respuestas correctas y las réplicas terminaron en revisión 20.", "Scenario"),
         p("<b>Caída de réplica.</b> Se detuvo un seguidor, se confirmaron una comanda y un nuevo tiempo, y el nodo volvió sin disco. Antes de responder copió el log completo y las tres copias finalizaron en revisión 4.", "Scenario"),
+        PageBreak(),
         p("<b>Caída del líder.</b> Dos clientes disputaron simultáneamente la última botella de Barolo. El líder cayó con ambas escrituras en curso; tras la elección, exactamente una comanda fue aceptada y la otra se rechazó por falta de stock. La revisión final fue 4.", "Scenario"),
         p("<b>Partición.</b> La mayoría confirmó una comanda mientras la minoría siguió ofreciendo una lectura local atrasada. Al sanar la red, las tres réplicas convergieron en revisión 3.", "Scenario"),
         p("<b>Límite del modelo.</b> Con dos réplicas caídas, submit_order no recibió respuesta. Al recuperar el quórum, la entrada pendiente se confirmó una sola vez. Esto demuestra que un timeout no significa fracaso: para el cliente, el resultado queda desconocido hasta consultar o reintentar con el mismo request_id.", "Scenario"),
         p("Costo observado", "Subsection"),
         callout(
-            "Las lecturas locales dashboard, get_order y kitchen_queue tuvieron una mediana de <b>1 ms</b>, frente a "
-            "<b>28 ms</b> para submit_order en operación normal. Durante una partición, availability respondió en 1 ms y "
-            "submit_order tardó 42 ms en la mayoría. Con failover, submit_order subió a <b>2565 ms</b> por detección, "
+            "Las lecturas locales dashboard, get_order y kitchen_queue tuvieron medianas de <b>2 a 4 ms</b>, frente a "
+            "<b>30 ms</b> para submit_order en operación normal. Durante una partición, availability respondió en 1 ms y "
+            "submit_order tardó 31 ms en la mayoría. Con failover, submit_order subió a <b>2619 ms</b> por detección, "
             "elección y reintento. Sin mayoría no hubo respuesta."
         ),
         Spacer(1, 5),
