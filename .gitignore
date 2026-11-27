@@ -13,6 +13,7 @@ run/
 tmp/
 *.tmp
 *.bak
+~$*.docx
 
 # Editor and operating-system metadata
 .vscode/
