@@ -226,7 +226,7 @@ class ScenarioReporter:
         if kind in {"complete", "timeout", "fault", "recovery", "verification"}:
             time.sleep(0.16)
 
-    def pause(self, title, happened, meaning, next_step, speaker_note):
+    def pause(self, title, happened, meaning, next_step):
         """Stop a guided demo until the presenter explicitly continues it."""
         with SCENARIO_RUNS_LOCK:
             job = SCENARIO_RUNS.get(self.job_id)
@@ -255,7 +255,6 @@ class ScenarioReporter:
                 "happened": happened,
                 "meaning": meaning,
                 "next_step": next_step,
-                "speaker_note": speaker_note,
             }
             job["status"] = "paused"
         gate.wait()
@@ -465,9 +464,9 @@ def run_scenario(name, reporter=None):
         client = ReplicaClient(f"ui-{name}", history, timeout=9, observer=reporter)
         timeline = []
 
-        def explain(title, happened, meaning, next_step, speaker_note):
+        def explain(title, happened, meaning, next_step):
             if reporter and hasattr(reporter, "pause"):
-                reporter.pause(title, happened, meaning, next_step, speaker_note)
+                reporter.pause(title, happened, meaning, next_step)
 
         try:
             if name == "normal":
@@ -475,11 +474,10 @@ def run_scenario(name, reporter=None):
                 seed(client)
                 client.call("set_stock", {"item_id": "barolo", "quantity": 3})
                 explain(
-                    "El turno ya tiene un estado compartido",
-                    "El manager reinició la jornada, publicó en una sola operación las cantidades limitadas y ajustó Barolo a tres unidades.",
-                    "Las tres réplicas parten del mismo inventario. Desde aquí, cada venta se ordenará en el log antes de descontar stock.",
-                    "Ahora un mesero consultará el estado, creará una comanda completa y cocina procesará cada tiempo.",
-                    "Explica que publicar todo el plan en una sola entrada evita que los meseros vean un turno configurado a medias.",
+                    "El inventario del turno quedó publicado de forma atómica",
+                    "El manager reinició la jornada, publicó juntos los límites de los once productos especiales y después fijó Barolo en tres unidades. Las tres réplicas aplicaron la misma revisión.",
+                    "Ninguna terminal puede observar un turno configurado a medias: o ve todo el plan anterior o todo el nuevo. A partir de aquí, cada venta limitada deberá entrar en el log antes de descontar inventario.",
+                    "Al continuar, el mesero leerá el plan publicado, enviará una comanda con bebida, entrada, plato fuerte y postre, y veremos qué tiempos llegan inmediatamente a cocina.",
                 )
                 client.call("availability")
                 client.call("dashboard")
@@ -497,11 +495,10 @@ def run_scenario(name, reporter=None):
                             for status in ("preparing", "ready", "served"):
                                 client.call("mark_item", {"order_id": order_id, "line_id": line["line_id"], "status": status})
                 explain(
-                    "La comanda completó todos sus tiempos",
-                    "Bebidas y entrada salieron primero; el mesero liberó después el plato fuerte y el postre. Cocina avanzó cada ticket hasta entregado.",
-                    "El orden de servicio está guardado en el mismo estado replicado que el inventario, por eso otra terminal observa la misma secuencia.",
-                    "Se creará una segunda comanda y luego se cancelará para comprobar que el inventario se devuelve exactamente una vez.",
-                    "Relaciona la secuencia con el restaurante: entrada, aviso del mesero, fuerte, segundo aviso y postre.",
+                    "La comanda respetó todo el orden de servicio",
+                    "Bebidas y entrada se liberaron al confirmar la comanda. El plato fuerte y el postre permanecieron retenidos hasta los avisos del mesero, y cocina avanzó cada ticket de en cola a entregado.",
+                    "Inventario, tiempos y estados de cocina forman una sola máquina de estados replicada. Por eso Manager, Meseros y Cocina observan la misma secuencia y ningún terminal puede adelantar un tiempo por su cuenta.",
+                    "Al continuar, se creará una segunda comanda y se cancelará antes de prepararla. El objetivo es comprobar que las unidades reservadas vuelven al inventario una sola vez, aunque exista un reintento.",
                 )
                 cancelled = submit_demo(client, "14")
                 cancelled_id = cancelled.get("result", {}).get("order_id")
@@ -518,20 +515,18 @@ def run_scenario(name, reporter=None):
                 pause_nodes(target)
                 announce("fault", f"{target.upper()} deja de responder", "El seguidor queda fuera de la comunicación. La mayoría de dos réplicas sigue disponible.", {"node": target}, snapshot=True)
                 explain(
-                    f"{target.upper()} quedó fuera del clúster",
-                    "Una réplica seguidora dejó de responder, pero el líder y el otro seguidor siguen comunicados.",
-                    "Con tres réplicas, dos forman mayoría. El sistema puede confirmar escrituras sin esperar al nodo caído.",
-                    "Al continuar, un mesero enviará una comanda y liberará un tiempo mientras la réplica permanece desconectada.",
-                    "Señala los dos nodos verdes: ellos bastan para alcanzar quórum 2 de 3.",
+                    f"{target.upper()} está fuera, pero el clúster conserva quórum",
+                    f"La réplica seguidora {target.upper()} dejó de responder. El líder y el otro seguidor continúan conectados, así que todavía hay dos votos disponibles de un total de tres.",
+                    "Una escritura necesita mayoría, no unanimidad. Con quórum 2 de 3 el sistema mantiene disponibilidad y conserva el orden fuerte, aunque temporalmente una copia quede atrasada.",
+                    "Al continuar, un mesero enviará una comanda mientras la réplica permanece caída. La confirmación deberá aparecer en los dos nodos disponibles sin esperar al tercero.",
                 )
                 timeline.append(f"{target} quedo sin responder")
                 submit_demo(client, "18")
                 explain(
-                    "La mayoría confirmó trabajo nuevo",
-                    "La comanda fue aceptada y el siguiente tiempo se liberó sin participación de la réplica caída.",
-                    "La garantía no se debilitó: la operación sigue siendo linearizable porque una mayoría almacenó el mismo orden.",
-                    f"Ahora {target.upper()} regresará sin estado y deberá recuperar el log antes de considerarse lista.",
-                    "Aclara que tolerar una caída no significa ignorarla para siempre; al volver debe ponerse al día.",
+                    "La mayoría confirmó operaciones sin la réplica caída",
+                    "La comanda y la liberación del siguiente tiempo quedaron registradas por el líder y un seguidor. La réplica desconectada todavía no conoce esas entradas.",
+                    "La operación sigue siendo linearizable porque la mayoría acordó un único lugar en el log antes de responder al cliente. El nodo ausente no puede inventar un orden alternativo.",
+                    f"Al continuar, {target.upper()} volverá sin estado útil. Permanecerá no disponible para lecturas hasta recibir del líder las entradas faltantes y alcanzar el mismo índice confirmado.",
                 )
                 resume_nodes(target)
                 announce("recovery", f"{target.upper()} vuelve al clúster", "El líder detecta que su match_index está atrasado y reenvía las entradas que faltan.", {"node": target}, snapshot=True)
@@ -544,11 +539,10 @@ def run_scenario(name, reporter=None):
                 client.call("set_stock", {"item_id": "barolo", "quantity": 1})
                 old_leader = current_leader()
                 explain(
-                    "Dos clientes competirán por una sola botella",
-                    f"El inventario de Barolo quedó en una unidad y {old_leader.upper()} es el líder que ordena las escrituras.",
-                    "Aunque ambos clientes escriban al mismo tiempo, el log debe decidir un único orden y evitar una doble venta.",
-                    "Al continuar, dos meseros enviarán sus comandas simultáneamente y se retrasarán los mensajes del líder.",
-                    "Antes de continuar, identifica al líder dorado y recuerda que los clientes conservarán su request_id al reintentar.",
+                    "Dos clientes disputarán la última botella",
+                    f"Barolo tiene una sola unidad disponible y {old_leader.upper()} es el líder actual. Dos meseros enviarán comandas distintas casi al mismo tiempo.",
+                    "La prueba combina concurrencia, inventario condicional y cambio de líder. Aunque ambas solicitudes se superpongan, el log debe imponer un solo orden y únicamente la primera operación válida puede consumir la botella.",
+                    "Al continuar, se retrasarán los mensajes del líder, arrancarán las dos solicitudes y el líder caerá mientras ambas siguen en curso. Cada cliente conservará su request_id durante los reintentos.",
                 )
                 results = []
                 start_gate = threading.Barrier(3)
@@ -572,11 +566,10 @@ def run_scenario(name, reporter=None):
                 time.sleep(1.5)
                 new_leader = current_leader()
                 explain(
-                    "El clúster eligió un nuevo líder",
-                    f"{old_leader.upper()} sigue aislado y {new_leader.upper() if new_leader else 'otro seguidor'} ganó un periodo más alto.",
-                    "Los periodos evitan que el líder anterior pueda seguir confirmando operaciones como si todavía tuviera autoridad.",
-                    "Al continuar, sanará la red, el líder anterior volverá como seguidor y los clientes terminarán sus reintentos.",
-                    "Compara el número de periodo antes y después: el nuevo término es la frontera que invalida mensajes viejos.",
+                    "La mayoría eligió un nuevo líder y avanzó de periodo",
+                    f"{old_leader.upper()} continúa aislado y {new_leader.upper() if new_leader else 'otro seguidor'} obtuvo la mayoría en un periodo superior. Las dos solicitudes de los clientes siguen pendientes y pueden reintentarse.",
+                    "El periodo nuevo invalida la autoridad del líder anterior. Además, Raft solo elige un nodo cuyo log está suficientemente actualizado, evitando que una operación ya confirmada desaparezca durante el failover.",
+                    "Al continuar, la red sanará, el líder anterior reconocerá el periodo superior y regresará como seguidor. El nuevo líder resolverá los reintentos usando los mismos request_id.",
                 )
                 write_faults({})
                 announce("recovery", "La red vuelve a estar disponible", "El nuevo líder continúa con el log más actualizado y el líder anterior se reincorpora como seguidor.", snapshot=True)
@@ -587,11 +580,10 @@ def run_scenario(name, reporter=None):
                     raise RuntimeError(f"Se esperaba una comanda aceptada para la ultima botella; se obtuvieron {accepted}.")
                 announce("checkpoint", "La última botella tiene un solo dueño", f"De las dos comandas concurrentes, {accepted} fue aceptada y la otra quedó rechazada por stock insuficiente.", {"accepted": accepted}, snapshot=True)
                 explain(
-                    "La última botella se vendió una sola vez",
-                    "Una comanda fue aceptada y la otra recibió un rechazo válido por stock insuficiente.",
-                    "La elección cambió al líder, pero no rompió el orden global ni duplicó los efectos de los reintentos.",
-                    "El clúster verificará ahora que las tres réplicas convergieron y que nunca hubo dos líderes en el mismo periodo.",
-                    "Esta es la conclusión central del escenario: failover sin sobreventa y sin perder una confirmación.",
+                    "El failover terminó sin sobreventa ni efectos duplicados",
+                    "De las dos comandas concurrentes, exactamente una reservó la botella. La otra se evaluó después en el orden global y recibió un rechazo válido por inventario agotado.",
+                    "Cambiar de líder no cambió la regla de negocio ni volvió a ejecutar una solicitud ya aplicada. La combinación de log ordenado y deduplicación por request_id produce un solo efecto observable.",
+                    "Al continuar, las tres réplicas terminarán de sincronizarse y el verificador comprobará tanto el resultado del inventario como la ausencia de dos líderes en un mismo periodo.",
                 )
                 timeline = ["Dos meseros iniciaron escrituras concurrentes", f"Lider {old_leader} cayo con ambas en curso: {'si' if in_flight else 'no'}", "Se eligio un nuevo lider", f"Una botella: {accepted} comanda aceptada", f"{old_leader} se reincorporo"]
 
@@ -605,29 +597,26 @@ def run_scenario(name, reporter=None):
                 write_faults(faults)
                 announce("fault", "La red se divide en dos lados", f"Mayoría: {leader.upper()} + {others[0].upper()}. Minoría: {others[1].upper()}.", {"majority": [leader, others[0]], "minority": [others[1]]}, snapshot=True)
                 explain(
-                    "La red quedó partida en mayoría y minoría",
-                    f"{leader.upper()} y {others[0].upper()} pueden comunicarse; {others[1].upper()} quedó aislado.",
-                    "La mayoría conserva capacidad de escritura. La minoría no puede confirmar cambios, aunque sí puede ofrecer lecturas locales atrasadas.",
-                    "Al continuar, un cliente enviará una comanda al lado mayoritario.",
-                    "Usa la topología para explicar CAP: se prioriza consistencia de inventario sobre disponibilidad de escritura en la minoría.",
+                    "La partición creó un lado mayoritario y otro minoritario",
+                    f"{leader.upper()} y {others[0].upper()} aún se comunican y forman mayoría. {others[1].upper()} quedó aislado y solo conserva el estado que conocía antes del corte.",
+                    "Durante una partición, OsteriaFlow prioriza consistencia para las escrituras: el lado con 2 de 3 nodos puede confirmar, mientras el nodo aislado debe rechazar cualquier cambio que pueda afectar inventario.",
+                    "Al continuar, un cliente enviará una comanda al lado mayoritario. Veremos que la venta se confirma sin necesitar la réplica aislada.",
                 )
                 submit_demo(client, "31")
                 announce("checkpoint", "La mayoría confirma la comanda", "Dos réplicas alcanzan quórum y reservan el inventario sin esperar al nodo aislado.", snapshot=True)
                 explain(
-                    "La mayoría reservó el inventario",
-                    "Dos réplicas confirmaron la comanda y descontaron los productos limitados sin esperar al nodo aislado.",
-                    "No hay sobreventa: solo el lado que reúne quórum puede aceptar la escritura linearizable.",
-                    f"Al continuar, consultaremos directamente a {others[1].upper()} para observar qué puede leer la minoría.",
-                    "Distingue escritura fuerte de lectura eventual: esta diferencia es intencional y aparece en la tabla de operaciones.",
+                    "La mayoría confirmó la venta de forma segura",
+                    "El líder y un seguidor almacenaron la comanda, alcanzaron quórum y descontaron el inventario limitado. El nodo aislado no participó y aún conserva la revisión anterior.",
+                    "Solo el lado mayoritario puede producir una escritura linearizable. Esta restricción evita que dos particiones vendan independientemente la misma unidad física.",
+                    f"Al continuar, consultaremos directamente availability en {others[1].upper()}. Esa lectura local responderá rápido, pero puede no incluir la comanda recién confirmada.",
                 )
                 client.call("availability", {}, node=others[1])
                 announce("checkpoint", "La minoría conserva lectura local", "La réplica aislada responde availability, pero puede mostrar una revisión anterior.", {"node": others[1]}, snapshot=True)
                 explain(
-                    "La minoría respondió con una lectura anterior",
-                    f"{others[1].upper()} siguió disponible para consultar, pero todavía no conoce la comanda confirmada por la mayoría.",
-                    "La lectura eventual favorece rapidez y disponibilidad; acepta temporalmente una revisión atrasada sin modificar el estado real.",
-                    "Al continuar, la partición sanará y AppendEntries llevará al nodo aislado hasta el mismo estado.",
-                    "Aclara que una lectura atrasada no es una venta: la minoría nunca pudo reservar inventario.",
+                    "La minoría respondió, pero con una revisión atrasada",
+                    f"{others[1].upper()} pudo devolver su copia local de availability porque una lectura no necesita quórum. Esa copia todavía no incluye la comanda confirmada en la mayoría.",
+                    "Esto es consistencia eventual: la pantalla conserva disponibilidad y baja latencia a cambio de mostrar temporalmente datos antiguos. La lectura no reserva inventario ni contradice la escritura autoritativa.",
+                    "Al continuar, se reparará la red. El líder enviará las entradas faltantes mediante AppendEntries y la réplica aislada alcanzará el mismo commit_index.",
                 )
                 write_faults({})
                 announce("recovery", "La partición sana", "AppendEntries lleva a la réplica aislada hasta el mismo commit_index de la mayoría.", snapshot=True)
@@ -640,29 +629,26 @@ def run_scenario(name, reporter=None):
                 leader = current_leader()
                 blocked = [node for node in NODES if node != leader]
                 explain(
-                    "Vamos a romper el supuesto de mayoría",
-                    f"El clúster está sano y {leader.upper()} es líder, pero se desconectarán simultáneamente los otros dos nodos.",
-                    "El modelo tolera una caída, no dos. Este escenario demuestra el límite de disponibilidad sin sacrificar seguridad.",
-                    "Al continuar, el líder quedará solo y perderá la capacidad de confirmar escrituras.",
-                    "Presenta este caso como un límite esperado del diseño, no como un error de implementación.",
+                    "El siguiente paso eliminará la mayoría disponible",
+                    f"El clúster está sano y {leader.upper()} dirige el periodo actual. Ahora se desconectarán simultáneamente {blocked[0].upper()} y {blocked[1].upper()}.",
+                    "Tres réplicas toleran la pérdida de una, pero no de dos. Este escenario no busca que la aplicación siga escribiendo: demuestra que el sistema prefiere detenerse antes que aceptar una historia insegura.",
+                    "Al continuar, el líder quedará solo. Seguirá ejecutándose y podrá recibir solicitudes, pero no tendrá los dos votos necesarios para confirmar ninguna escritura.",
                 )
                 pause_nodes(*blocked)
                 announce("fault", "El clúster pierde el quórum", f"{', '.join(node.upper() for node in blocked)} dejan de responder. {leader.upper()} queda sin mayoría.", {"blocked": blocked}, snapshot=True)
                 explain(
-                    "El líder está solo y no tiene quórum",
-                    f"{leader.upper()} continúa ejecutándose, pero una sola réplica no constituye mayoría de tres.",
-                    "Aceptar una venta ahora podría crear dos historias distintas si los otros nodos formaran otro lado de la red.",
-                    "Al continuar, un mesero intentará crear una comanda y esperará hasta agotar su timeout.",
-                    "La falta de respuesta protege el inventario: disponibilidad y seguridad no pueden conservarse simultáneamente sin mayoría.",
+                    "El líder sigue vivo, pero ya no puede confirmar",
+                    f"{leader.upper()} continúa atendiendo conexiones, aunque solo conserva un voto de tres. Puede añadir una entrada local provisional, pero no avanzar el commit_index sin otra réplica.",
+                    "Responder éxito en este punto sería peligroso: otra mayoría futura podría elegir una historia distinta. La falta de disponibilidad protege la seguridad y evita confirmar una venta que quizá no sobreviva.",
+                    "Al continuar, un mesero enviará una comanda. El cliente probará las réplicas disponibles y finalmente agotará su timeout porque ninguna mayoría puede responder de forma definitiva.",
                 )
                 attempt = submit_demo(client, "40")
                 announce("timeout", "El cliente no puede conocer el resultado", "La ausencia de respuesta no prueba que la entrada haya sido descartada; podría confirmarse después de recuperar el quórum.", {"ok": attempt.get("ok")}, snapshot=True)
                 explain(
-                    "Timeout no significa fracaso",
-                    "El cliente no recibió una confirmación, pero tampoco puede demostrar que la operación fue descartada.",
-                    "El resultado es desconocido: al volver la mayoría, la entrada podría confirmarse o desaparecer. Un reintento usa el mismo request_id para no duplicar el efecto.",
-                    "Al continuar, regresarán las dos réplicas y el clúster resolverá de forma segura el estado pendiente.",
-                    "Esta frase suele ser pregunta de defensa: sin respuesta, el cliente debe consultar o reintentar idempotentemente.",
+                    "El timeout dejó un resultado desconocido, no un fracaso confirmado",
+                    "El cliente no recibió una respuesta antes del límite de espera. Eso solo describe lo que el cliente observó; no demuestra si la entrada quedó en algún log ni cuál será su destino al recuperar el quórum.",
+                    "En un sistema distribuido, ausencia de respuesta no equivale a operación descartada. La estrategia segura es consultar el estado o reintentar con el mismo request_id, para que una confirmación tardía no produzca un segundo descuento.",
+                    "Al continuar, regresarán las dos réplicas. El clúster elegirá una historia válida, decidirá si la entrada pendiente sobrevive y recuperará disponibilidad sin duplicar el efecto.",
                 )
                 write_faults({})
                 announce("recovery", "Se recupera la mayoría", "Las réplicas vuelven y el clúster decide de forma segura el destino de la entrada pendiente.", snapshot=True)
@@ -675,11 +661,10 @@ def run_scenario(name, reporter=None):
             wait_for_convergence()
             announce("verification", "Las réplicas convergieron", "El estado final ya es comparable; se registran tres lecturas finales, una por nodo.", snapshot=True)
             explain(
-                "Las tres réplicas volvieron a coincidir",
-                "Todos los nodos alcanzaron la misma revisión y el mismo índice confirmado después del escenario.",
-                "Convergencia significa que la falla ya no dejó copias permanentemente distintas; ahora la evidencia puede compararse con la especificación.",
-                "Al continuar, se tomarán tres lecturas finales y check.py verificará linearizability, convergencia, liderazgo y costos.",
-                "Cierra tu explicación antes del resultado automático; el checker funciona como evidencia independiente de lo observado.",
+                "El clúster ya convergió; ahora falta verificar la evidencia",
+                "Después de sanar la falla, las tres réplicas alcanzaron la misma revisión y el mismo índice confirmado. Ya no quedan entradas pendientes de replicación entre ellas.",
+                "Convergencia demuestra que la falla no dejó estados finales incompatibles, pero por sí sola no prueba que el historial haya sido correcto. También debemos comprobar el orden de las operaciones y el liderazgo por periodo.",
+                "Al continuar, se tomarán tres lecturas finales y check.py analizará el historial completo: linearizability, igualdad de estados finales, un solo líder por periodo, latencias y tiempos sin respuesta.",
             )
             finals = client.final_dashboard()
             announce("verification", "check.py analiza el historial", "Se verifican linearizability, convergencia, liderazgo por periodo, latencias y tiempos sin respuesta.", snapshot=True)

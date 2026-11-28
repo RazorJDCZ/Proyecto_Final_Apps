@@ -38,7 +38,7 @@ El proyecto cumple los requisitos funcionales y distribuidos de la consigna:
 - Proporciona interfaces reales para Manager, tres Meseros, Cocina y Espectador.
 - Incluye pruebas unitarias del dominio y del veredicto visual.
 
-La validación final aprobó 12 de 12 pruebas unitarias y 5 de 5 escenarios distribuidos. La evidencia reproducible se encuentra en [`historiales/validacion-final/`](historiales/validacion-final/).
+La validación final aprobó 15 de 15 pruebas unitarias y 5 de 5 escenarios distribuidos. La evidencia reproducible se encuentra en [`historiales/validacion-final/`](historiales/validacion-final/).
 
 ## 3. Arquitectura general
 
@@ -411,6 +411,7 @@ El runtime de [`node.py`](node.py) coloca mensajes, ticks y solicitudes en una s
 | `POST /api/command` | Operación autorizada para el rol |
 | `POST /api/scenario/start` | Inicia una demostración en Espectador |
 | `GET /api/scenario/status` | Consulta eventos y resultado de la demostración |
+| `POST /api/scenario/continue` | Reanuda exactamente la pausa guiada activa |
 
 La API aplica autorización funcional por rol, aunque no autenticación de identidad:
 
@@ -498,7 +499,10 @@ Resultado esperado: el cliente no recibe confirmación. Al recuperar la mayoría
 
 - conversión de `check.py` a veredicto estructurado;
 - rechazo visual de una salida fallida;
-- aislamiento correcto de los veredictos por sección.
+- aislamiento correcto de los veredictos por sección;
+- exposición segura de una pausa guiada sin filtrar objetos internos;
+- continuación de la pausa activa correcta;
+- rechazo de identificadores de pausa antiguos o repetidos.
 
 Comandos:
 
@@ -567,7 +571,7 @@ python scenarios/limite.py
 python check.py run/limite.jsonl --run run
 ```
 
-La alternativa recomendada para la exposición es abrir Espectador en `http://localhost:9005` y utilizar sus cinco botones.
+La alternativa recomendada para la exposición es abrir Espectador en `http://localhost:9005`, conservar activo el modo guiado y utilizar sus cinco botones. Cada demostración se detiene en checkpoints que explican el estado observable, la propiedad distribuida demostrada y el siguiente paso. El guion completo para estudiar está en [`GUIA_EXPOSICION.md`](GUIA_EXPOSICION.md).
 
 ## 19. Evidencia y artefactos
 
@@ -640,6 +644,8 @@ El backend no necesita paquetes externos. HTTP, threads, persistencia JSON y pro
 - No se implementaron pagos, reservas ni procesos financieros.
 
 ## 23. Guion breve para la defensa
+
+La versión ampliada, con las pausas exactas de cada escenario, conceptos y preguntas probables, está en [`GUIA_EXPOSICION.md`](GUIA_EXPOSICION.md).
 
 1. Levantar el clúster y abrir Manager, un Mesero, Cocina y Espectador.
 2. Publicar cantidades desde Manager.

@@ -103,7 +103,9 @@ Una alternativa sería mantener inventario con contadores CRDT y gossip. Se desc
 
 ## Escenarios requeridos
 
-La forma recomendada de exponerlos es abrir **Espectador** en http://localhost:9005. Sus cinco botones ejecutan pruebas reales contra las tres réplicas y muestran paso a paso cada solicitud, redirección, confirmación, falla inyectada, elección, recuperación y lectura final. El resultado presenta por separado linearizability, convergencia, liderazgo y costos; la salida técnica completa queda disponible como evidencia desplegable.
+La forma recomendada de exponerlos es abrir **Espectador** en http://localhost:9005. Sus cinco botones ejecutan pruebas reales contra las tres réplicas y muestran paso a paso cada solicitud, redirección, confirmación, falla inyectada, elección, recuperación y lectura final. El modo guiado se detiene en los puntos conceptualmente importantes y explica qué ocurrió, por qué importa y qué sucederá al continuar. El resultado presenta por separado linearizability, convergencia, liderazgo y costos; la salida técnica completa queda disponible como evidencia desplegable.
+
+El guion de estudio y las explicaciones de cada pausa se encuentran en [`GUIA_EXPOSICION.md`](GUIA_EXPOSICION.md).
 
 Los mismos escenarios también pueden ejecutarse por consola con el clúster levantado:
 

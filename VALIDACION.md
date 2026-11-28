@@ -6,7 +6,7 @@ Fecha: 28 de noviembre de 2026.
 
 La ejecución `python validate.py` terminó con código 0 sobre Docker Desktop y WSL 2.
 
-- 12 de 12 pruebas unitarias aprobadas.
+- 15 de 15 pruebas unitarias aprobadas.
 - 5 de 5 escenarios distribuidos aprobados por `check.py`.
 - Linearizability: cumple en todos los historiales.
 - Convergencia: las tres réplicas terminan iguales.
@@ -81,7 +81,7 @@ En la partición, `availability` respondió en 3 ms desde una réplica local, mi
 - Manager: publicación atómica de disponibilidad y lectura de planificado/vendido/restante, sin controles del laboratorio.
 - Meseros: búsqueda, siete filtros, carrito, mesa, comensales, notas y liberación de tiempos.
 - Cocina: filtros por estación y transiciones monótonas de tickets.
-- Espectador: cinco demostraciones independientes, progreso en vivo, topología animada, narración de eventos, metadatos por operación, estado final y veredicto visual.
+- Espectador: cinco demostraciones independientes, modo guiado con pausas explicativas controladas por el expositor, progreso en vivo, topología animada, narración de eventos, metadatos por operación, estado final y veredicto visual.
 - Los cinco botones del laboratorio existen únicamente en Espectador y usan operaciones y fallas reales contra las tres réplicas.
 - Se ejecutaron desde la API visual los cinco recorridos: todos terminaron completos, generaron entre 21 y 91 eventos narrados y aprobaron linearizability, convergencia y liderazgo único.
 - Los controles principales tienen tamaños táctiles, foco visible y adaptación para movimiento reducido.
