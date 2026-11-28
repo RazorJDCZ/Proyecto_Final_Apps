@@ -17,6 +17,9 @@ let scenarioBusy = false;
 let activeScenarioRun = null;
 let renderedScenarioEvents = 0;
 let latestScenarioJob = null;
+let lastScenarioPauseId = null;
+let lastScenarioSceneSeq = null;
+let scenarioContinuePending = false;
 let stockDraftDirty = false;
 let activeCategory = "all";
 let searchQuery = "";
@@ -225,6 +228,7 @@ function spectatorShell() {
   return `${pageIntro("Centro de observación", "La defensa, narrada en vivo", "Ejecuta cada escenario y observa clientes, réplicas, fallas, elecciones, operaciones y verificaciones sin depender de una salida de terminal.")}
     <section id="scenario-picker" class="spectator-picker">
       <header class="spectator-picker-head"><div><span class="section-kicker">Guion de la defensa</span><h3>Elige una demostración</h3><p>Cada botón ejecuta una prueba real contra las tres réplicas y conserva su historial.</p></div><div class="spectator-legend"><span><i class="legend-dot safe"></i>Disponible</span><span><i class="legend-dot danger"></i>Falla inyectada</span><span><i class="legend-dot leader"></i>Líder</span></div></header>
+      <div class="guided-mode"><div><span class="guided-mode-icon">PA</span><div><strong>Modo guiado para exposición</strong><p>La ejecución se detiene en los momentos importantes para que expliques qué pasó antes de continuar.</p></div></div><label class="guided-switch" for="guided-mode"><input id="guided-mode" type="checkbox" checked><span></span><b>Pausas activas</b></label></div>
       <div class="scenario-grid spectator-grid">${Object.keys(scenarioDefinitions).map(scenarioCard).join("")}</div>
     </section>
 
@@ -234,6 +238,13 @@ function spectatorShell() {
         <div class="scenario-runtime"><span id="scenario-runtime-dot"></span><strong id="scenario-runtime-status">En espera</strong><small id="scenario-runtime-clock">00:00.0</small></div>
       </header>
       <div class="scenario-progress"><span id="scenario-progress-bar"></span></div>
+      <section id="scenario-teaching-pause" class="teaching-pause" hidden aria-live="polite">
+        <div class="teaching-pause-head"><span class="pause-badge">Pausa para explicar</span><span id="teaching-pause-number">Checkpoint</span></div>
+        <h4 id="teaching-pause-title"></h4>
+        <p id="teaching-pause-happened" class="pause-summary"></p>
+        <div class="teaching-pause-grid"><article><span>Por qué importa</span><p id="teaching-pause-meaning"></p></article><article><span>Qué ocurrirá después</span><p id="teaching-pause-next"></p></article></div>
+        <div class="teaching-pause-actions"><span>La ejecución está realmente detenida en este punto.</span><button id="continue-scenario" class="button primary" type="button">Continuar demostración</button></div>
+      </section>
       <div class="spectator-metrics">
         ${metric("spectator-events", "Pasos narrados", "EV", "Eventos recibidos")}
         ${metric("spectator-operations", "Operaciones", "OP", "Solicitudes completadas")}
@@ -350,6 +361,7 @@ function bindActions() {
   }
   if (config.role === "spectator") {
     $$('[data-scenario]').forEach(button => button.onclick = () => runScenario(button.dataset.scenario));
+    $("#continue-scenario").onclick = continueScenario;
   }
 }
 
@@ -494,7 +506,7 @@ function formatRuntime(milliseconds) {
 }
 
 function scenarioEventIcon(kind) {
-  return ({ phase: "IN", invoke: "→", redirect: "RD", complete: "OK", timeout: "TO", fault: "!!", recovery: "RC", concurrency: "2×", checkpoint: "CP", verification: "✓", error: "X" })[kind] || "EV";
+  return ({ phase: "IN", invoke: "→", redirect: "RD", complete: "OK", timeout: "TO", fault: "!!", recovery: "RC", concurrency: "2×", checkpoint: "CP", pause: "PA", resume: "CO", verification: "✓", error: "X" })[kind] || "EV";
 }
 
 function scenarioMeta(meta = {}) {
@@ -584,8 +596,52 @@ function renderScenarioVerdict(job) {
   panel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function renderScenarioPause(job) {
+  const panel = $("#scenario-teaching-pause");
+  const pause = job.status === "paused" ? job.pause : null;
+  if (!pause) {
+    panel.hidden = true;
+    return;
+  }
+  const isNew = pause.id !== lastScenarioPauseId;
+  if (isNew) {
+    lastScenarioPauseId = pause.id;
+    scenarioContinuePending = false;
+  }
+  panel.hidden = false;
+  $("#teaching-pause-number").textContent = `Checkpoint ${pause.number}`;
+  $("#teaching-pause-title").textContent = pause.title;
+  $("#teaching-pause-happened").textContent = pause.happened;
+  $("#teaching-pause-meaning").textContent = pause.meaning;
+  $("#teaching-pause-next").textContent = pause.next_step;
+  const button = $("#continue-scenario");
+  button.disabled = scenarioContinuePending;
+  button.textContent = scenarioContinuePending ? "Continuando…" : "Continuar demostración";
+  if (isNew) panel.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+async function continueScenario() {
+  const pause = latestScenarioJob?.pause;
+  if (!activeScenarioRun || !pause || scenarioContinuePending) return;
+  scenarioContinuePending = true;
+  renderScenarioPause(latestScenarioJob);
+  try {
+    await api("/api/scenario/continue", {
+      method: "POST",
+      body: JSON.stringify({ run_id: activeScenarioRun, pause_id: pause.id }),
+    });
+  } catch (error) {
+    scenarioContinuePending = false;
+    renderScenarioPause(latestScenarioJob);
+    toast(error.message, true);
+  }
+}
+
 function renderScenarioJob(job) {
   latestScenarioJob = job;
+  const running = job.status === "running";
+  const paused = job.status === "paused";
+  const active = running || paused;
   $("#scenario-runtime-clock").textContent = formatRuntime(job.elapsed_ms || 0);
   $("#spectator-events").textContent = job.events.length;
   $("#spectator-operations").textContent = job.events.filter(event => ["complete", "timeout"].includes(event.kind)).length;
@@ -597,24 +653,28 @@ function renderScenarioJob(job) {
   $("#spectator-term").textContent = leader ? `T${leader.term}` : "—";
   appendScenarioEvents(job.events);
   renderScenarioTopology(job);
+  renderScenarioPause(job);
   const last = job.events[job.events.length - 1];
-  if (last) {
-    $("#current-scene").innerHTML = `<span class="scene-index">Paso ${last.seq}</span><div><h4>${escapeHtml(last.title)}</h4><p>${escapeHtml(last.detail)}</p></div>`;
-    $("#current-scene").classList.remove("scene-pulse");
-    requestAnimationFrame(() => $("#current-scene").classList.add("scene-pulse"));
+  const currentScene = $("#current-scene");
+  if (last && last.seq !== lastScenarioSceneSeq) {
+    lastScenarioSceneSeq = last.seq;
+    currentScene.innerHTML = `<span class="scene-index">Paso ${last.seq}</span><div><h4>${escapeHtml(last.title)}</h4><p>${escapeHtml(last.detail)}</p></div>`;
+    currentScene.classList.remove("scene-pulse");
+    if (!paused) requestAnimationFrame(() => currentScene.classList.add("scene-pulse"));
+  } else if (paused) {
+    currentScene.classList.remove("scene-pulse");
   }
-  const running = job.status === "running";
-  $("#scenario-runtime-status").textContent = running ? "Ejecutando" : job.status === "complete" ? "Completado" : "Detenido";
-  $("#scenario-runtime-dot").className = running ? "running" : job.status === "complete" ? "complete" : "failed";
-  $("#scenario-progress-bar").className = running ? "running" : job.status === "complete" ? "complete" : "failed";
-  if (!running) renderScenarioVerdict(job);
+  $("#scenario-runtime-status").textContent = paused ? "Pausa explicativa" : running ? "Ejecutando" : job.status === "complete" ? "Completado" : "Detenido";
+  $("#scenario-runtime-dot").className = paused ? "paused" : running ? "running" : job.status === "complete" ? "complete" : "failed";
+  $("#scenario-progress-bar").className = paused ? "paused" : running ? "running" : job.status === "complete" ? "complete" : "failed";
+  if (!active) renderScenarioVerdict(job);
 }
 
 async function pollScenario(runId) {
   while (scenarioBusy && activeScenarioRun === runId) {
     const job = await api(`/api/scenario/status?run_id=${encodeURIComponent(runId)}`);
     renderScenarioJob(job);
-    if (job.status !== "running") return job;
+    if (!["running", "paused"].includes(job.status)) return job;
     await new Promise(resolve => setTimeout(resolve, 420));
   }
   return null;
@@ -626,7 +686,11 @@ async function runScenario(name) {
   scenarioBusy = true;
   latestScenarioJob = null;
   renderedScenarioEvents = 0;
+  lastScenarioPauseId = null;
+  lastScenarioSceneSeq = null;
+  scenarioContinuePending = false;
   $$('[data-scenario]').forEach(button => { button.disabled = true; button.classList.toggle("selected", button.dataset.scenario === name); });
+  $("#guided-mode").disabled = true;
   $("#scenario-feed").innerHTML = '<div class="feed-empty loading"><span>···</span><strong>Conectando con el laboratorio</strong><p>Preparando la primera observación del clúster.</p></div>';
   $("#scenario-verdict").hidden = true;
   $("#scenario-stage").classList.remove("is-idle");
@@ -638,7 +702,7 @@ async function runScenario(name) {
   $("#scenario-progress-bar").className = "running";
   $("#scenario-stage").scrollIntoView({ behavior: "smooth", block: "start" });
   try {
-    const started = await api("/api/scenario/start", { method: "POST", body: JSON.stringify({ name }) });
+    const started = await api("/api/scenario/start", { method: "POST", body: JSON.stringify({ name, guided: $("#guided-mode").checked }) });
     activeScenarioRun = started.id;
     const finished = await pollScenario(started.id);
     if (finished) toast(finished.status === "complete" ? "Demostración verificada sin violaciones." : "La demostración necesita revisión.", finished.status !== "complete");
@@ -651,6 +715,7 @@ async function runScenario(name) {
   } finally {
     scenarioBusy = false;
     activeScenarioRun = null;
+    $("#guided-mode").disabled = false;
     $$('[data-scenario]').forEach(button => { button.disabled = false; button.classList.remove("selected"); });
   }
 }

@@ -1,6 +1,14 @@
+import threading
+import time
 import unittest
 
-from web import parse_checker_output
+from web import (
+    SCENARIO_RUNS,
+    SCENARIO_RUNS_LOCK,
+    continue_scenario_job,
+    parse_checker_output,
+    scenario_job_payload,
+)
 
 
 class SpectatorCheckerTests(unittest.TestCase):
@@ -58,6 +66,48 @@ Resultado: con violaciones
         self.assertTrue(summary["converged"])
         self.assertTrue(summary["single_leader"])
         self.assertFalse(summary["passed"])
+
+
+class SpectatorGuidedControlTests(unittest.TestCase):
+    job_id = "guided-test"
+
+    def setUp(self):
+        self.gate = threading.Event()
+        with SCENARIO_RUNS_LOCK:
+            SCENARIO_RUNS[self.job_id] = {
+                "id": self.job_id,
+                "name": "leader",
+                "status": "paused",
+                "started_at": time.time(),
+                "started_monotonic": time.monotonic(),
+                "guided": True,
+                "events": [],
+                "pause": {"id": "guided-test-p1", "number": 1},
+                "pause_count": 1,
+                "result": None,
+                "error": None,
+                "_continue_event": self.gate,
+            }
+
+    def tearDown(self):
+        with SCENARIO_RUNS_LOCK:
+            SCENARIO_RUNS.pop(self.job_id, None)
+
+    def test_status_payload_exposes_pause_but_hides_internal_gate(self):
+        payload = scenario_job_payload(self.job_id)
+        self.assertEqual(payload["status"], "paused")
+        self.assertEqual(payload["pause"]["id"], "guided-test-p1")
+        self.assertNotIn("_continue_event", payload)
+        self.assertNotIn("started_monotonic", payload)
+
+    def test_continue_releases_exact_pause(self):
+        response = continue_scenario_job(self.job_id, "guided-test-p1")
+        self.assertTrue(response["ok"])
+        self.assertTrue(self.gate.is_set())
+
+    def test_continue_rejects_stale_pause(self):
+        with self.assertRaises(RuntimeError):
+            continue_scenario_job(self.job_id, "guided-test-p0")
 
 
 if __name__ == "__main__":
