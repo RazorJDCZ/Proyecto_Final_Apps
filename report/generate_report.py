@@ -434,12 +434,12 @@ def build():
         PageBreak(),
         p("<b>Caída del líder.</b> Dos clientes disputaron simultáneamente la última botella de Barolo. El líder cayó con ambas escrituras en curso; tras la elección, exactamente una comanda fue aceptada y la otra se rechazó por falta de stock. La revisión final fue 4.", "Scenario"),
         p("<b>Partición.</b> La mayoría confirmó una comanda mientras la minoría siguió ofreciendo una lectura local atrasada. Al sanar la red, las tres réplicas convergieron en revisión 3.", "Scenario"),
-        p("<b>Límite del modelo.</b> Con dos réplicas caídas, submit_order no recibió respuesta. Al recuperar el quórum, la entrada pendiente se confirmó una sola vez. Esto demuestra que un timeout no significa fracaso: para el cliente, el resultado queda desconocido hasta consultar o reintentar con el mismo request_id.", "Scenario"),
+        p("<b>Límite del modelo.</b> Con dos réplicas caídas, submit_order no recibió respuesta. Al recuperar el quórum, la entrada puede confirmarse o descartarse; en la ejecución Docker final no llegó a confirmarse y las réplicas convergieron en revisión 2. Esto demuestra que un timeout no significa fracaso ni descarte: para el cliente, el resultado queda desconocido hasta consultar o reintentar con el mismo request_id.", "Scenario"),
         p("Costo observado", "Subsection"),
         callout(
-            "Las lecturas locales dashboard, get_order y kitchen_queue tuvieron medianas de <b>2 a 4 ms</b>, frente a "
-            "<b>30 ms</b> para submit_order en operación normal. Durante una partición, availability respondió en 1 ms y "
-            "submit_order tardó 31 ms en la mayoría. Con failover, submit_order subió a <b>2619 ms</b> por detección, "
+            "En Docker, las lecturas locales dashboard, get_order y kitchen_queue tuvieron medianas de <b>4 a 20 ms</b>, frente a "
+            "<b>34 ms</b> para submit_order en operación normal. Durante una partición, availability respondió en 3 ms y "
+            "submit_order tardó 29 ms en la mayoría. Con failover, submit_order subió a <b>511 ms</b> por detección, "
             "elección y reintento. Sin mayoría no hubo respuesta."
         ),
         Spacer(1, 5),

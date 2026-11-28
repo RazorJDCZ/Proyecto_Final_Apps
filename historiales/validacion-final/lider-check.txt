@@ -7,11 +7,11 @@ Convergencia
   objeto osteriaflow: converge — todas las replicas = {'stock': {'carpaccio': 8, 'polpo': 6, 'ravioli_aragosta': 7, 'risotto_funghi': 9, 'osso_buco': 5, 'branzino': 4, 'bistecca': 3, 'tiramisu': 6, 'barolo': 0, 'brunello': 2, 'prosecco': 5}, 'stock_initial': {'carpaccio': 8, 'polpo': 6, 'ravioli_aragosta': 7, 'risotto_funghi': 9, 'osso_buco': 5, 'branzino': 4, 'bistecca': 3, 'tiramisu': 6, 'barolo': 1, 'brunello': 2, 'prosecco': 5}, 'daily_plan': {'published': True, 'service': 'Cena', 'published_revision': 2}, 'orders': {'LIDER-21': {'order_id': 'LIDER-21', 'table': '21', 'waiter': 'Mesero-21', 'guest_count': 2, 'notes': 'Escenario automatizado', 'status': 'open', 'released_courses': ['beverage'], 'items': [{'line_id': 'LIDER-21-L1', 'menu_id': 'barolo', 'name': 'Barolo Riserva', 'category': 'vini', 'course': 'beverage', 'station': 'bar', 'qty': 1, 'status': 'queued'}], 'created_revision': 3}}, 'events': [{'revision': 1, 'kind': 'system_reset', 'message': 'La jornada de demostración fue reiniciada.'}, {'revision': 2, 'kind': 'daily_stock_published', 'message': 'Disponibilidad de cena publicada para 11 productos.', 'service': 'Cena', 'products': 11}, {'revision': 3, 'kind': 'order_submitted', 'message': 'Mesa 21: comanda LIDER-21 enviada; bebidas y primer tiempo liberados.', 'order_id': 'LIDER-21', 'table': '21', 'course': 'beverage'}, {'revision': 4, 'kind': 'order_rejected', 'message': 'Comanda LIDER-22 rechazada por stock insuficiente.', 'order_id': 'LIDER-22'}], 'revision': 4}
 
 Líderes
-  un líder por periodo — cumple (periodo 2: n1, periodo 3: n2)
+  un líder por periodo — cumple (periodo 1: n2, periodo 2: n3)
 
 Costo
-  configure_daily_stock: 1 ok, 0 sin respuesta, latencia p50 17 ms, p95 17 ms, mayor tiempo sin respuestas ok 0.0 s
-  reset_demo: 1 ok, 0 sin respuesta, latencia p50 107 ms, p95 107 ms, mayor tiempo sin respuestas ok 0.0 s
-  submit_order: 2 ok, 0 sin respuesta, latencia p50 2619 ms, p95 2619 ms, mayor tiempo sin respuestas ok 0.0 s
+  configure_daily_stock: 1 ok, 0 sin respuesta, latencia p50 34 ms, p95 34 ms, mayor tiempo sin respuestas ok 0.0 s
+  reset_demo: 1 ok, 0 sin respuesta, latencia p50 63 ms, p95 63 ms, mayor tiempo sin respuestas ok 0.0 s
+  submit_order: 2 ok, 0 sin respuesta, latencia p50 511 ms, p95 511 ms, mayor tiempo sin respuestas ok 0.0 s
 
 Resultado: sin violaciones

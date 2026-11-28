@@ -504,7 +504,7 @@ Comandos:
 
 ```sh
 python -m unittest discover -s tests -v
-python validate.py --local
+python validate.py
 ```
 
 La última inspección ejecutó además compilación de todos los archivos Python y validación sintáctica de `static/app.js`.
@@ -533,7 +533,7 @@ python cluster.py down
 python cluster.py up --local
 ```
 
-Este modo ejecuta el mismo `node.py`, `app.py`, protocolo HTTP, persistencia y fallas. Es el modo utilizado en la validación final porque Docker no estaba instalado en la máquina de desarrollo.
+Este modo ejecuta el mismo `node.py`, `app.py`, protocolo HTTP, persistencia y fallas. Se conserva como alternativa de diagnóstico; la evidencia final se generó con los nueve servicios en Docker Desktop y WSL 2.
 
 Para iniciar manualmente una terminal web local:
 

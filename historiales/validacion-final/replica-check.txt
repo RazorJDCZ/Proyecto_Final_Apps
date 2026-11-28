@@ -7,12 +7,12 @@ Convergencia
   objeto osteriaflow: converge — todas las replicas = {'stock': {'carpaccio': 8, 'polpo': 6, 'ravioli_aragosta': 7, 'risotto_funghi': 9, 'osso_buco': 4, 'branzino': 4, 'bistecca': 3, 'tiramisu': 5, 'barolo': 2, 'brunello': 2, 'prosecco': 5}, 'stock_initial': {'carpaccio': 8, 'polpo': 6, 'ravioli_aragosta': 7, 'risotto_funghi': 9, 'osso_buco': 5, 'branzino': 4, 'bistecca': 3, 'tiramisu': 6, 'barolo': 2, 'brunello': 2, 'prosecco': 5}, 'daily_plan': {'published': True, 'service': 'Cena', 'published_revision': 2}, 'orders': {'REPLICA-1': {'order_id': 'REPLICA-1', 'table': '8', 'waiter': 'Mesero-1', 'guest_count': 2, 'notes': 'Escenario automatizado', 'status': 'open', 'released_courses': ['beverage', 'appetizer', 'main'], 'items': [{'line_id': 'REPLICA-1-L1', 'menu_id': 'burrata', 'name': 'Burrata al pomodoro', 'category': 'antipasti', 'course': 'appetizer', 'station': 'cold', 'qty': 1, 'status': 'queued'}, {'line_id': 'REPLICA-1-L2', 'menu_id': 'osso_buco', 'name': 'Osso buco alla milanese', 'category': 'secondi', 'course': 'main', 'station': 'hot', 'qty': 1, 'status': 'queued'}, {'line_id': 'REPLICA-1-L3', 'menu_id': 'tiramisu', 'name': 'Tiramisù della casa', 'category': 'dolci', 'course': 'dessert', 'station': 'pastry', 'qty': 1, 'status': 'held'}, {'line_id': 'REPLICA-1-L4', 'menu_id': 'limonata', 'name': 'Limonata della casa', 'category': 'analcolici', 'course': 'beverage', 'station': 'bar', 'qty': 2, 'status': 'queued'}], 'created_revision': 3}}, 'events': [{'revision': 1, 'kind': 'system_reset', 'message': 'La jornada de demostración fue reiniciada.'}, {'revision': 2, 'kind': 'daily_stock_published', 'message': 'Disponibilidad de cena publicada para 11 productos.', 'service': 'Cena', 'products': 11}, {'revision': 3, 'kind': 'order_submitted', 'message': 'Mesa 8: comanda REPLICA-1 enviada; bebidas y primer tiempo liberados.', 'order_id': 'REPLICA-1', 'table': '8', 'course': 'appetizer'}, {'revision': 4, 'kind': 'course_fired', 'message': 'Mesa 8: main enviado a cocina.', 'order_id': 'REPLICA-1', 'table': '8', 'course': 'main'}], 'revision': 4}
 
 Líderes
-  un líder por periodo — cumple (periodo 2: n1)
+  un líder por periodo — cumple (periodo 1: n2)
 
 Costo
-  configure_daily_stock: 1 ok, 0 sin respuesta, latencia p50 37 ms, p95 37 ms, mayor tiempo sin respuestas ok 0.0 s
-  fire_course: 1 ok, 0 sin respuesta, latencia p50 77 ms, p95 77 ms, mayor tiempo sin respuestas ok 0.0 s
-  reset_demo: 1 ok, 0 sin respuesta, latencia p50 119 ms, p95 119 ms, mayor tiempo sin respuestas ok 0.0 s
-  submit_order: 1 ok, 0 sin respuesta, latencia p50 18 ms, p95 18 ms, mayor tiempo sin respuestas ok 0.0 s
+  configure_daily_stock: 1 ok, 0 sin respuesta, latencia p50 40 ms, p95 40 ms, mayor tiempo sin respuestas ok 0.0 s
+  fire_course: 1 ok, 0 sin respuesta, latencia p50 53 ms, p95 53 ms, mayor tiempo sin respuestas ok 0.0 s
+  reset_demo: 1 ok, 0 sin respuesta, latencia p50 90 ms, p95 90 ms, mayor tiempo sin respuestas ok 0.0 s
+  submit_order: 1 ok, 0 sin respuesta, latencia p50 235 ms, p95 235 ms, mayor tiempo sin respuestas ok 0.0 s
 
 Resultado: sin violaciones

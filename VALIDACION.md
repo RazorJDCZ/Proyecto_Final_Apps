@@ -1,10 +1,10 @@
 # Validación final de OsteriaFlow
 
-Fecha: 23 de noviembre de 2026.
+Fecha: 28 de noviembre de 2026.
 
 ## Resultado global
 
-La ejecución `python validate.py --local` terminó con código 0.
+La ejecución `python validate.py` terminó con código 0 sobre Docker Desktop y WSL 2.
 
 - 12 de 12 pruebas unitarias aprobadas.
 - 5 de 5 escenarios distribuidos aprobados por `check.py`.
@@ -55,7 +55,7 @@ La mayoría confirmó una comanda. La minoría continuó ofreciendo una lectura 
 
 ### Límite del modelo
 
-Se apagaron dos réplicas. Sin mayoría, `submit_order` no recibió confirmación y el cliente quedó con resultado desconocido. Tras recuperar el quórum, la entrada pendiente se confirmó una sola vez y las tres réplicas convergieron en revisión 3. Este es precisamente el límite: un timeout no permite afirmar si la operación finalmente se aplicará.
+Se apagaron dos réplicas. Sin mayoría, `submit_order` no recibió confirmación y el cliente quedó con resultado desconocido. En esta ejecución, la entrada pendiente no llegó a confirmarse y las tres réplicas convergieron en revisión 2. El desenlace opuesto también sería válido: una entrada sin respuesta puede confirmarse después de recuperar el quórum. Este es precisamente el límite demostrado: un timeout no permite afirmar si la operación finalmente se aplicará.
 
 ## Comparación de costos
 
@@ -63,18 +63,18 @@ En la ejecución normal, las lecturas eventuales locales fueron claramente más 
 
 | Operación | Garantía | Latencia observada |
 | --- | --- | ---: |
-| `dashboard` | Eventual local | 2 ms |
-| `kitchen_queue` | Eventual local | 2 ms |
-| `get_order` | Eventual local | 4 ms |
+| `dashboard` | Eventual local | 18 ms |
+| `kitchen_queue` | Eventual local | 4 ms |
+| `get_order` | Eventual local | 20 ms |
 | `configure_daily_stock` | Linearizable | 30 ms |
-| `set_stock` | Linearizable | 12 ms |
-| `submit_order` | Linearizable | 30 ms |
-| `fire_course` | Linearizable | 50 ms |
-| `reset_demo` | Linearizable | 85 ms |
+| `set_stock` | Linearizable | 36 ms |
+| `submit_order` | Linearizable | 34 ms |
+| `fire_course` | Linearizable | 34 ms |
+| `reset_demo` | Linearizable | 67 ms |
 
-Durante la caída del líder, `submit_order` alcanzó aproximadamente 2619 ms, frente a 30 ms en operación normal. Este aumento corresponde a la elección, redirección y reintento requeridos para conservar la garantía.
+Durante la caída del líder, `submit_order` alcanzó una mediana de 511 ms, frente a 34 ms en operación normal. Este aumento corresponde a la elección, redirección y reintento requeridos para conservar la garantía.
 
-En la partición, `availability` respondió en 1 ms desde una réplica local, mientras la escritura linearizable `submit_order` tomó 31 ms y solo pudo confirmarse en la mayoría.
+En la partición, `availability` respondió en 3 ms desde una réplica local, mientras la escritura linearizable `submit_order` tomó 29 ms y solo pudo confirmarse en la mayoría.
 
 ## Verificación del frontend
 
@@ -88,7 +88,7 @@ En la partición, `availability` respondió en 1 ms desde una réplica local, mi
 
 ## Entorno
 
-Docker no está instalado en esta computadora. La consigna permite usar `--local` cuando Docker no funciona. Ese modo ejecuta el mismo `node.py`, `app.py`, protocolo HTTP, fallas y archivos de disco que los contenedores. `cluster.py up` conserva la generación de los nueve servicios Docker para la entrega y defensa.
+La validación se ejecutó con Docker Desktop 4.100.1, Docker Engine 29.9.3 y WSL 2. El despliegue levantó nueve contenedores independientes: tres réplicas, Manager, tres terminales de mesero, Cocina y Espectador. Las réplicas se comunicaron por la red interna de Docker y expusieron únicamente sus puertos HTTP al host. El modo `--local` se conserva como alternativa de diagnóstico, pero no se usó para esta evidencia final.
 
 ## Evidencia conservada
 

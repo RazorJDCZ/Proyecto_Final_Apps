@@ -214,7 +214,12 @@ class Node:
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(body)
+                try:
+                    self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError):
+                    # Chaos tests intentionally let clients time out while a
+                    # delayed replica is still finishing the request.
+                    pass
 
             def do_GET(self):
                 if self.path == "/status":
